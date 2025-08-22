@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Malla curricular interactiva – NOMBRE DE LA CARRERA</title>
+<style>
+  :root{
+    --bg:#f7fafc;            /* gris muy claro */
+    --card:#ffffff;          /* blanco */
+    --text:#1f2937;          /* gris oscuro */
+    --muted:#6b7280;         /* gris medio */
+    --brand:#87b5ff;         /* azul suave */
+    --brand-acc:#cfe1ff;     /* azul aún más suave */
+    --ok:#45b36b;            /* verde suave */
+    --warn:#f59e0b;          /* ámbar */
+    --lock:#e5e7eb;          /* gris bloqueo */
+    --shadow: 0 8px 20px rgba(0,0,0,.06);
+    --radius: 18px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial;
+    background:linear-gradient(180deg,var(--bg), #eef4ff 50%);
+    color:var(--text);
+  }
+  header{
+    position:sticky; top:0; z-index:10; backdrop-filter:saturate(1.2) blur(8px);
+    background:rgba(255,255,255,.7); border-bottom:1px solid #eef2f7;
+  }
+  .wrap{max-width:1200px; margin:0 auto; padding:14px 18px;}
+  h1{margin:0; font-weight:800; letter-spacing:.2px;}
+  .sub{color:var(--muted); font-size:.95rem}
+  .controls{display:flex; gap:10px; align-items:center; margin-top:10px}
+  .btn{border:0; background:var(--brand); color:#093267; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer; box-shadow:var(--shadow)}
+  .btn:hover{filter:brightness(1.05)}
+  .hint{color:var(--muted); font-size:.9rem}
+
+  .grid{display:grid; gap:18px; align-items:start; grid-auto-flow:column; grid-auto-columns:1fr; padding:20px 18px 40px}
+  .col{display:flex; flex-direction:column; gap:14px}
+  .col-title{position:sticky; top:78px; z-index:5; background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0)); padding:8px; border-radius:10px; font-weight:800; text-align:center; color:#0f2147}
+
+  .card{background:var(--card); border:1px solid #edf1f7; border-radius:var(--radius); padding:12px 12px; box-shadow:var(--shadow); position:relative; transition:transform .08s ease}
+  .card:hover{transform:translateY(-2px)}
+  .name{font-weight:700}
+  .small{font-size:.88rem; color:var(--muted)}
+  .pill{
+    display:inline-flex; align-items:center; gap:6px; font-size:.8rem; padding:4px 8px; border-radius:999px; font-weight:700
+  }
+  .pill.aprobada{background:rgba(69,179,107,.12); color:var(--ok); border:1px solid rgba(69,179,107,.4)}
+  .pill.pendiente{background:rgba(245,158,11,.12); color:var(--warn); border:1px solid rgba(245,158,11,.35)}
+  .pill.bloqueada{background:#f3f4f6; color:#9ca3af; border:1px dashed #e5e7eb}
+
+  .toggle{
+    --s:22px; width:var(--s); height:var(--s); border-radius:6px; border:2px solid #c7d2fe; display:inline-grid; place-items:center; cursor:pointer; user-select:none; transition:all .15s ease; background:#fff
+  }
+  .toggle.checked{background:var(--brand-acc); border-color:var(--brand)}
+  .toggle svg{width:16px; height:16px}
+
+  .lock{position:absolute; right:10px; top:10px; opacity:.8}
+  .tooltip{position:absolute; inset:auto auto 8px 8px; background:#111827; color:white; padding:8px 10px; border-radius:10px; box-shadow:var(--shadow); font-size:.82rem; line-height:1.15; display:none; max-width:280px}
+  .card.locked:hover .tooltip{display:block}
+  .legend{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+  .legend .item{display:flex; align-items:center; gap:8px}
+
+  @media (max-width: 920px){
+    .grid{grid-auto-columns: min(90vw, 360px)}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Malla curricular – <span id="career">NOMBRE DE LA CARRERA</span></h1>
+      <div class="sub">Marcá materias aprobadas; las dependientes se desbloquean automáticamente. Tu progreso se guarda en este navegador.</div>
+      <div class="controls">
+        <button class="btn" id="reset">Reiniciar progreso</button>
+        <span class="hint">Sugerencia: pasá el mouse por el candado para ver qué te falta.</span>
+      </div>
+      <div class="legend">
+        <span class="item"><span class="pill aprobada">Aprobada</span></span>
+        <span class="item"><span class="pill pendiente">Disponible</span></span>
+        <span class="item"><span class="pill bloqueada">Bloqueada</span></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="grid" class="grid" aria-live="polite"></div>
+  </main>
+
+  <!-- Datos del plan (sanitizados). Reemplazá el título en <title> y #career para tu carrera. -->
+  <script id="plan" type="application/json">[
+  {
+    "Materia": "Filosofía",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Algoritmos y Programación",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Álgebra",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Cálculo I",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Arquitectura de Computadoras",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Comunicación Oral y Escrita",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Cálculo II",
+    "Correlativas débiles": "Cálculo I",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Álgebra Lineal",
+    "Correlativas débiles": "Álgebra",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Organización Empresarial",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Teología",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Programación I",
+    "Correlativas débiles": "Algoritmos y Programación",
+    "Correlativas fuertes": "Arquitectura de Computadoras"
+  },
+  {
+    "Materia": "Inglés",
+    "Correlativas débiles": "Comunicación Oral y Escrita",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Estructura de Datos",
+    "Correlativas débiles": "Algoritmos y Programación",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Física I",
+    "Correlativas débiles": "Cálculo II",
+    "Correlativas fuertes": "Cálculo I"
+  },
+  {
+    "Materia": "Matemática Discreta",
+    "Correlativas débiles": "Álgebra Lineal",
+    "Correlativas fuertes": "Cálculo I"
+  },
+  {
+    "Materia": "Sistemas de Información I",
+    "Correlativas débiles": "Organización Empresarial",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Sistemas Operativos I",
+    "Correlativas débiles": "Estructura de Datos",
+    "Correlativas fuertes": "Arquitectura de Computadoras"
+  },
+  {
+    "Materia": "Física II",
+    "Correlativas débiles": "Física I",
+    "Correlativas fuertes": "Cálculo II"
+  },
+  {
+    "Materia": "Base de Datos I",
+    "Correlativas débiles": "Sistemas de Información I",
+    "Correlativas fuertes": "Algoritmos y Programación, Estructura de Datos"
+  },
+  {
+    "Materia": "Programación II",
+    "Correlativas débiles": "Programación I",
+    "Correlativas fuertes": "Estructura de Datos"
+  },
+  {
+    "Materia": "Probabilidad y Estadística",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Cálculo II"
+  },
+  {
+    "Materia": "Sistemas de Información II",
+    "Correlativas débiles": "Redes de Computadoras, Programación II, Base de Datos II",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Base de Datos II",
+    "Correlativas débiles": "Base de Datos I",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Análisis Numérico",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Cálculo II, Álgebra Lineal"
+  },
+  {
+    "Materia": "Ingeniería de Software I",
+    "Correlativas débiles": "Programación II",
+    "Correlativas fuertes": "Base de Datos I"
+  },
+  {
+    "Materia": "Economía para Ingenieros",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Probabilidad y Estadística"
+  },
+  {
+    "Materia": "Sistemas Operativos II",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Sistemas Operativos I, Programación II"
+  },
+  {
+    "Materia": "Base de Datos III",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Base de Datos II, Probabilidad y Estadística"
+  },
+  {
+    "Materia": "Redes y Comunicaciones",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Sistemas Operativos I, Programación II"
+  },
+  {
+    "Materia": "Sistemas de Control Automático",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Análisis Numérico, Probabilidad y Estadística"
+  },
+  {
+    "Materia": "Sistemas de Información Geográfica",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Base de Datos II, Probabilidad y Estadística"
+  },
+  {
+    "Materia": "Electiva I",
+    "Correlativas débiles": "Según contenidos",
+    "Correlativas fuertes": "Según contenidos"
+  },
+  {
+    "Materia": "Ingeniería de Software II",
+    "Correlativas débiles": "Ingeniería de Software I, Redes de Computadoras",
+    "Correlativas fuertes": null
+  },
+  {
+    "Materia": "Seguridad Informática",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Sistemas Operativos II, Redes y Comunicaciones"
+  },
+  {
+    "Materia": "Modelos y Simulación",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Análisis Numérico, Probabilidad y Estadística"
+  },
+  {
+    "Materia": "Dirección de Proyectos TIC",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Economía para Ingenieros, Ingeniería de Software I"
+  },
+  {
+    "Materia": "Auditoría y Peritaje",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Base de Datos II, Seguridad Informática"
+  },
+  {
+    "Materia": "Electiva II",
+    "Correlativas débiles": "Según contenidos",
+    "Correlativas fuertes": "Según contenidos"
+  },
+  {
+    "Materia": "Electiva III",
+    "Correlativas débiles": "Según contenidos",
+    "Correlativas fuertes": "Según contenidos"
+  },
+  {
+    "Materia": "Servicio Comunitario",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Filosofía, Teología"
+  },
+  {
+    "Materia": "Práctica Profesional Supervisada",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Dirección de Proyectos TIC, Sistemas Operativos II"
+  },
+  {
+    "Materia": "Electiva IV",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Electiva I, Electiva II"
+  },
+  {
+    "Materia": "Emprendedorismo",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Dirección de Proyectos TIC"
+  },
+  {
+    "Materia": "Ética y Profesión",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Dirección de Proyectos TIC"
+  },
+  {
+    "Materia": "Trabajo Final",
+    "Correlativas débiles": null,
+    "Correlativas fuertes": "Redes de Computadoras, Bases de Datos II, Sistemas Operativos II, Inglés, Programación II"
+  }
+]</script>
+
+  <script>
+  // —— Configuración básica ——
+  const CAREER_NAME = "NOMBRE DE LA CARRERA"; // ← reemplazá para tu caso
+  document.getElementById('career').textContent = CAREER_NAME;
+
+  // Key de almacenamiento. Incluye un hash simple de los nombres de materias para evitar colisiones.
+  const planRaw = JSON.parse(document.getElementById('plan').textContent);
+  const planNames = planRaw.map(r=>r.Materia).sort().join('|');
+  const planHash = [...planNames].reduce((a,c)=>((a<<5)-a)+c.charCodeAt(0)>>>0,0).toString(36);
+  const STORAGE_KEY = `malla:${CAREER_NAME}:${planHash}`;
+
+  // Normalización de nombres que suelen venir con variantes
+  const SYNONYMS = new Map([
+    ["Bases de Datos II", "Base de Datos II"],
+    ["Estructuras de Datos", "Estructura de Datos"],
+    ["Redes de Computadoras", "Redes y Comunicaciones"], // si no existiera, se marcará como requisito externo
+    ["Según contenidos", null], // ignorar
+  ]);
+
+  function splitList(s){
+    if(!s) return [];
+    return s.split(/,|;|\//).map(x=>x.trim()).filter(Boolean);
+  }
+
+  // Construimos estructura de materias -> requisitos (fuertes + débiles)
+  const courses = new Map();
+  planRaw.forEach(row=>{
+    const name = row.Materia.trim();
+    const weak = splitList(row["Correlativas débiles"]).map(n=>SYNONYMS.has(n)?SYNONYMS.get(n):n).filter(Boolean);
+    const strong = splitList(row["Correlativas fuertes"]).map(n=>SYNONYMS.has(n)?SYNONYMS.get(n):n).filter(Boolean);
+    courses.set(name, {name, weak, strong});
+  });
+
+  const names = new Set(courses.keys());
+
+  // Separa requisitos en internos (existen en el plan) y externos (no están definidos)
+  for (const c of courses.values()){
+    c.req = [...new Set([...(c.weak||[]), ...(c.strong||[])])];
+    c.reqInternal = c.req.filter(r=>names.has(r));
+    c.reqExternal = c.req.filter(r=>!names.has(r));
+  }
+
+  // Cálculo de capas (columnas) por orden topológico (en base a TODOS los requisitos internos)
+  function layersFromDependencies(){
+    const indeg = new Map([...names].map(n=>[n,0]));
+    for(const c of courses.values()) for(const r of c.reqInternal) indeg.set(c.name, indeg.get(c.name)+1);
+    const layers = [];
+    let frontier = [...indeg.entries()].filter(([,d])=>d===0).map(([n])=>n);
+    const seen = new Set();
+    while(frontier.length){
+      layers.push(frontier);
+      frontier.forEach(n=>seen.add(n));
+      const nextSet = new Set();
+      for(const [n,d] of indeg){
+        if(seen.has(n)) continue;
+        const reqs = courses.get(n).reqInternal;
+        if(reqs.every(r=>seen.has(r))) nextSet.add(n);
+      }
+      frontier = [...nextSet];
+    }
+    // Por si quedó algún ciclo extraño, ponerlos al final
+    const remaining = [...names].filter(n=>!layers.flat().includes(n));
+    if(remaining.length) layers.push(remaining);
+    return layers;
+  }
+  const layers = layersFromDependencies();
+
+  // Estado persistente
+  const state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  for(const n of names){ if(!(n in state)) state[n] = false; }
+
+  // Helpers de UI
+  const $grid = document.getElementById('grid');
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const ICON_LOCK  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
+  function unmetFor(course){
+    const missing = [];
+    for(const r of course.reqInternal){ if(!state[r]) missing.push(r); }
+    // Mostrar externos como (no en plan)
+    for(const r of course.reqExternal){ missing.push(`${r} (no en plan)`); }
+    return missing;
+  }
+
+  function isLocked(course){ return unmetFor(course).length>0; }
+
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+  function render(){
+    $grid.innerHTML = '';
+    layers.forEach((layer, i)=>{
+      const col = document.createElement('section');
+      col.className = 'col';
+      col.innerHTML = `<div class="col-title">Ciclo ${i+1}</div>`;
+      layer.forEach(name=>{
+        const course = courses.get(name);
+        const locked = isLocked(course);
+        const approved = !!state[name];
+        const pillClass = approved? 'aprobada' : (locked? 'bloqueada' : 'pendiente');
+        const missing = unmetFor(course);
+
+        const card = document.createElement('article');
+        card.className = 'card' + (locked? ' locked':'');
+        card.innerHTML = `
+          <div class="row" style="display:flex; align-items:center; gap:10px; justify-content:space-between">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="toggle ${approved? 'checked':''}" role="checkbox" aria-checked="${approved}" aria-label="Marcar ${name} como aprobada" data-name="${name}">${approved? ICON_CHECK: ''}</div>
+              <div>
+                <div class="name">${name}</div>
+                <div class="small">Req.: ${course.req.length? course.req.join(', ') : '—'}</div>
+              </div>
+            </div>
+            <span class="pill ${pillClass}">${approved? 'Aprobada' : (locked? 'Bloqueada' : 'Disponible')}</span>
+          </div>
+          ${locked? `<div class="lock" title="Bloqueada">${ICON_LOCK}</div>`:''}
+          ${locked? `<div class="tooltip">Faltan: ${missing.map(m=>`• ${m}`).join('<br>')}</div>`:''}
+        `;
+
+        // Interacción
+        card.querySelector('.toggle').addEventListener('click', (ev)=>{
+          // Si está bloqueada y no está aprobada, no permitir marcar
+          if(isLocked(course) && !state[name]) return;
+          state[name] = !state[name];
+          save();
+          render();
+        });
+
+        col.appendChild(card);
+      });
+      $grid.appendChild(col);
+    });
+  }
+
+  render();
+
+  // Botón de reset
+  document.getElementById('reset').addEventListener('click', ()=>{
+    if(confirm('¿Seguro que querés borrar tu progreso de esta malla?')){
+      for(const n of names) state[n] = false; save(); render();
+    }
+  });
+  </script>
+</body>
+</html>
